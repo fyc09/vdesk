@@ -1,8 +1,10 @@
 import tkinter as tk
 import tkinter.font as tkFont
+import tkinter.simpledialog as tkSimpleDialog
 from PIL import Image, ImageTk
 import requests
 import os
+import abc
 
 WIDTH = 1280
 HEIGHT = 720
@@ -20,8 +22,16 @@ class T:
 foo = T()
 
 
-class VDeskScene(tk.Frame):
-    def __init__(self, master=None):
+class VDeskState:
+    def __init__(self):
+        self.todo_list: list[tuple[str, bool]] = []
+        self.selected_todo: str | None = None
+        self.selected_minute: int = 0
+        self.selected_second: int = 0
+
+
+class VDeskScene(tk.Frame, metaclass=abc.ABCMeta):
+    def __init__(self, master: "VDeskUI" = None):
         super().__init__(master)
         self.master = master
         self["width"] = WIDTH
@@ -34,10 +44,17 @@ class VDeskScene(tk.Frame):
         self.create_widgets()
 
     def switch_scene(self, scene):
-        def _():
+        def _(*args, **kwargs):
             self.master.switch_scene(scene)
 
         return _
+
+    def on_enter(self):
+        pass
+
+    @abc.abstractmethod
+    def create_widgets(self):
+        pass
 
 
 class VDeskInit(VDeskScene):
@@ -60,7 +77,7 @@ class VDeskInit(VDeskScene):
         self.hint.place(x=540, y=568)
 
 
-class VDeskStandby(VDeskScene):
+class VDeskCommon(VDeskScene):
     """待机页面"""
 
     def create_widgets(self):
@@ -98,19 +115,6 @@ class VDeskStandby(VDeskScene):
         )
         self.motto.place(x=150, y=280)
 
-        self.hint = tk.Button(
-            self,
-            text="开始",
-            background="black",
-            foreground="white",
-            font=self.big_font,
-            command=self.switch_scene("focus"),
-        )
-        self.hint.place(x=570, y=450)
-
-        # 天气
-        # whether = self.get_weather()
-        # print(whether)
         self.img = tk.PhotoImage(file="./assets/icon/多云.gif")
         self.weather_img = tk.Label(self, image=self.img, background="black")
         self.weather_img.place(x=764, y=107)
@@ -170,47 +174,32 @@ class VDeskStandby(VDeskScene):
         return res.json()["lives"][0]
 
 
-class VDeskHome(VDeskScene):
+class VDeskStandby(VDeskCommon):
+    def create_widgets(self):
+        super().create_widgets()
+
+        self.start_button = tk.Button(
+            self,
+            text="开始",
+            background="black",
+            foreground="white",
+            font=self.big_font,
+            command=self.switch_scene("focus"),
+        )
+        self.start_button.bind("<Button-1>", self.switch_scene("focus"))
+        self.start_button.place(x=570, y=450)
+
+
+class VDeskHome(VDeskCommon):
     """主页"""
 
-    def create_widgets(self):
-        time_big_font = tkFont.Font(
-            family="Segoe UI Light", size=96, weight="bold"
-        )
-        self.time_big = tk.Label(
-            self,
-            text="08:23",
-            background="black",
-            foreground="white",
-            font=time_big_font,
-        )
-        self.time_big.place(x=150, y=155)
-
-        time_small_font = tkFont.Font(
-            family="Segoe UI Light", size=36, weight="bold"
-        )
-        self.time_small = tk.Label(
-            self,
-            text="23",
-            background="black",
-            foreground="white",
-            font=time_small_font,
-        )
-        self.time_small.place(x=487, y=246)
-
-        font_motto = tkFont.Font(family="仿宋", size=18)
-        self.motto = tk.Label(
-            self,
-            text="太阳永远不会从西边出来。",
-            background="black",
-            foreground="white",
-            font=font_motto,
-        )
-        self.motto.place(x=150, y=330)
+    pass
 
 
 class VDeskFocus(VDeskScene):
     """专注页"""
+
+    # Views
 
     def create_widgets(self):
         self.exit_button = tk.Button(
@@ -219,6 +208,7 @@ class VDeskFocus(VDeskScene):
             background="black",
             foreground="white",
             font=self.small_font,
+            command=self.switch_scene("standby"),
         )
         self.exit_button.place(x=11, y=11)
         self.write_button = tk.Button(
@@ -246,7 +236,7 @@ class VDeskFocus(VDeskScene):
             foreground="white",
             font=self.big_font,
         )
-        self.clock.place(x=1110, y=5)
+        self.clock.place(x=1120, y=5)
 
         self.todo = tk.Label(
             self,
@@ -267,6 +257,7 @@ class VDeskFocus(VDeskScene):
         )
         self.edit.place(x=280, y=160)
 
+    def create_todo_list(self):
         self.todo_list = tk.Listbox(
             self,
             foreground="white",
@@ -274,15 +265,44 @@ class VDeskFocus(VDeskScene):
             font=self.small_font,
             height=10,
             width=25,
+            activestyle="none",
         )
-        items = ["完成作业", "准备测试数据", "写模型测试"]
-        for i, name in enumerate(items):
+        self.list_view = [
+            name for name, did in self.master.state.todo_list if not did
+        ]
+        for i, name in enumerate(self.list_view):
             self.todo_list.insert(i, name)
+        if len(self.todo_list.curselection()) == 0:
+            self.todo_list.selection_set(0)
+            self.on_select(None)
+        if len(self.list_view) != 0:
+            index = self.list_view.index(self.master.state.selected_todo)
+            self.todo_list.selection_set(index)
+        else:
+            self.master.state.selected_todo = None
+        self.todo_list.bind("<<ListboxSelect>>", self.on_select)
         self.todo_list.place(x=5, y=220)
+
+    # Events
+
+    def on_enter(self):
+        self.create_todo_list()
+
+    def on_select(self, _):
+        curselection = self.todo_list.curselection()
+        if (
+            isinstance(curselection, bool)
+            or len(self.todo_list.curselection()) == 0
+        ):
+            return
+        self.master.state.selected_todo = self.list_view[curselection[0]]
 
 
 class VDeskSetTime(VDeskScene):
     """设置时间"""
+
+    MINUTES = [i for i in range(60)]
+    SECONDS = [i for i in range(0, 60, 5)]
 
     def create_widgets(self):
         self.clock = tk.Label(
@@ -300,8 +320,18 @@ class VDeskSetTime(VDeskScene):
             background="black",
             foreground="white",
             font=self.small_font,
+            command=self.switch_scene("focus"),
         )
         self.exit_button.place(x=11, y=11)
+
+        self.title = tk.Label(
+            self,
+            text="待办事项",
+            background="black",
+            foreground="white",
+            font=self.big_font,
+        )
+        self.title.place(x=540, y=20)
 
         up_img = Image.open("./assets/button_up.gif")
         self.up_image = ImageTk.PhotoImage(up_img)
@@ -313,12 +343,15 @@ class VDeskSetTime(VDeskScene):
             foreground="white",
             background="black",
             font=self.large_font,
+            yscrollcommand=self.on_minute_scroll,
             height=1,
             width=2,
         )
-        for i in range(24):
-            self.minute_list.insert(i, f"{i:02d}")
+        for i in self.MINUTES:
+            self.minute_list.insert('end', f"{i:02d}")
+        self.minute_list.insert('end', "00")
         self.minute_list.place(x=530, y=250)
+        self.minute_list.bind("<<ListboxSelect>>", self.on_minute_select)
         self.minute_up = tk.Button(self, image=self.up_image)
         self.minute_up.place(x=547, y=210)
         self.minute_down = tk.Button(self, image=self.down_image)
@@ -329,12 +362,15 @@ class VDeskSetTime(VDeskScene):
             foreground="white",
             background="black",
             font=self.large_font,
+            yscrollcommand=self.on_second_scroll,
             height=1,
             width=2,
         )
-        for i in range(0, 60, 5):
-            self.second_list.insert(i, f"{i:02d}")
+        for i in self.SECONDS:
+            self.second_list.insert('end', f"{i:02d}")
+        self.second_list.insert('end', "00")
         self.second_list.place(x=645, y=250)
+        self.second_list.bind("<<ListboxSelect>>", self.on_second_select)
         self.second_up = tk.Button(self, image=self.up_image)
         self.second_up.place(x=662, y=210)
         self.second_down = tk.Button(self, image=self.down_image)
@@ -356,8 +392,60 @@ class VDeskSetTime(VDeskScene):
             foreground="white",
             font=self.small_font,
             width=14,
+            command=self.switch_scene("focus"),
         )
         self.ok_button.place(x=525, y=460)
+
+    def on_minute_scroll(self, start_y, end_y):
+        print(start_y, end_y)
+        start_index = round(float(start_y) * (1 + len(self.MINUTES)))
+        end_index = round(float(end_y) * (1 + len(self.MINUTES)))
+        print(start_index, end_index)
+        assert end_index == start_index + 1
+        self.minute_list.selection_clear(0, 'end')
+        self.minute_list.selection_set(start_index)
+        self.on_minute_select(None)
+
+    def on_second_scroll(self, start_y, end_y):
+        start_index = round(float(start_y) * (1 + len(self.SECONDS)))
+        end_index = round(float(end_y) * (1 + len(self.SECONDS)))
+        assert end_index == start_index + 1
+        self.second_list.selection_clear(0, 'end')
+        self.second_list.selection_set(start_index)
+        self.on_second_select(None)
+
+    def on_minute_select(self, event):
+        if (
+            isinstance(self.minute_list.curselection(), bool)
+            or len(self.minute_list.curselection()) == 0
+        ):
+            return
+        index = self.minute_list.curselection()[0]
+        if index == len(self.MINUTES):
+            self.minute_list.selection_clear(0, 'end')
+            self.minute_list.selection_set(0)
+            index = 0
+        self.master.state.selected_minute = self.MINUTES[index]
+        self.minute_list.yview(index)
+
+    def on_second_select(self, event):
+        if (
+            isinstance(self.second_list.curselection(), bool)
+            or len(self.second_list.curselection()) == 0
+        ):
+            return
+        index = self.second_list.curselection()[0]
+        if index == len(self.SECONDS):
+            self.second_list.selection_clear(0, 'end')
+            self.second_list.selection_set(0)
+            index = 0
+        self.second_list.focus_force()
+        self.master.state.selected_second = self.SECONDS[index]
+        self.second_list.yview(index)
+
+    def on_enter(self):
+        self.minute_list.yview(self.master.state.selected_minute)
+        self.second_list.yview(self.master.state.selected_second)
 
 
 class VDeskSetTodo(VDeskScene):
@@ -371,7 +459,7 @@ class VDeskSetTodo(VDeskScene):
             foreground="white",
             font=self.big_font,
         )
-        self.title.place(x=540, y=5)
+        self.title.place(x=540, y=20)
 
         self.clock = tk.Label(
             self,
@@ -380,7 +468,7 @@ class VDeskSetTodo(VDeskScene):
             foreground="white",
             font=self.big_font,
         )
-        self.clock.place(x=1110, y=5)
+        self.clock.place(x=1120, y=5)
 
         self.exit_button = tk.Button(
             self,
@@ -392,6 +480,115 @@ class VDeskSetTodo(VDeskScene):
         )
         self.exit_button.place(x=11, y=11)
 
+        self.change_status_button = tk.Button(
+            self,
+            text="状态",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.on_change_status,
+        )
+        self.change_status_button.place(x=833, y=133)
+        self.edit_button = tk.Button(
+            self,
+            text="修改",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.on_edit,
+        )
+        self.edit_button.place(x=833, y=183)
+        self.delete_button = tk.Button(
+            self,
+            text="删除",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.on_delete,
+        )
+        self.delete_button.place(x=833, y=233)
+        self.delete_button = tk.Button(
+            self,
+            text="添加",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.on_create,
+        )
+        self.delete_button.place(x=833, y=600)
+
+    def on_enter(self):
+        self.create_todo_list()
+
+    def on_select(self, _):
+        curselection = self.todo_list.curselection()
+        if (
+            isinstance(curselection, bool)
+            or len(self.todo_list.curselection()) == 0
+        ):
+            return
+        self.master.state.selected_todo = self.master.state.todo_list[
+            curselection[0]
+        ][0]
+        print(self.master.state.selected_todo)
+
+    def on_change_status(self):
+        print(self.master.state.selected_todo)
+        index = [
+            id
+            for id, (name, did) in enumerate(self.master.state.todo_list)
+            if name == self.master.state.selected_todo
+        ][0]
+        self.master.state.todo_list[index] = (
+            self.master.state.todo_list[index][0],
+            not self.master.state.todo_list[index][1],
+        )
+        print(self.master.state.todo_list[index])
+        self.create_todo_list()
+
+    def on_edit(self):
+        index = [
+            id
+            for id, (name, did) in enumerate(self.master.state.todo_list)
+            if name == self.master.state.selected_todo
+        ][0]
+        name = tkSimpleDialog.askstring(
+            "修改待办事项",
+            "请输入新的待办事项",
+            initialvalue=self.master.state.selected_todo,
+        )
+        if name is None:
+            return
+        self.master.state.todo_list[index] = (
+            name,
+            self.master.state.todo_list[index][1],
+        )
+        self.master.state.selected_todo = name
+        self.create_todo_list()
+
+    def on_create(self):
+        name = tkSimpleDialog.askstring(
+            "添加待办事项",
+            "请输入新的待办事项",
+        )
+        if name is None:
+            return
+        self.master.state.todo_list.append((name, False))
+        self.master.state.selected_todo = name
+        self.create_todo_list()
+
+    def on_delete(self):
+        index = [
+            id
+            for id, (name, did) in enumerate(self.master.state.todo_list)
+            if name == self.master.state.selected_todo
+        ][0]
+        self.master.state.todo_list.pop(index)
+        if len(self.master.state.todo_list) > 0:
+            self.master.state.selected_todo = self.master.state.todo_list[0][0]
+        self.create_todo_list()
+
+    def create_todo_list(self):
         self.todo_list = tk.Listbox(
             self,
             foreground="white",
@@ -399,53 +596,30 @@ class VDeskSetTodo(VDeskScene):
             font=self.small_font,
             height=15,
             width=25,
+            activestyle="none",
         )
-        items = ["完成作业", "准备测试数据", "写模型测试"]
-        for i, name in enumerate(items):
-            self.todo_list.insert(i, name)
-        self.todo_list.place(x=420, y=150)
 
-        self.change_status_button = tk.Button(
-            self,
-            text="完成",
-            background="black",
-            foreground="white",
-            font=self.small_font,
-        )
-        self.change_status_button.place(x=780, y=150)
-        self.edit_button = tk.Button(
-            self,
-            text="修改",
-            background="black",
-            foreground="white",
-            font=self.small_font,
-        )
-        self.edit_button.place(x=780, y=200)
-        self.delete_button = tk.Button(
-            self,
-            text="删除",
-            background="black",
-            foreground="white",
-            font=self.small_font,
-        )
-        self.delete_button.place(x=780, y=250)
-        self.delete_button = tk.Button(
-            self,
-            text="添加",
-            background="black",
-            foreground="white",
-            font=self.small_font,
-        )
-        self.delete_button.place(x=780, y=557)
-        self.save_button = tk.Button(
-            self,
-            text="保存",
-            background="black",
-            foreground="white",
-            font=self.small_font,
-            command=self.switch_scene("focus"),
-        )
-        self.save_button.place(x=780, y=617)
+        for i, (name, did) in enumerate(self.master.state.todo_list):
+            self.todo_list.insert(i, f"({'' if did else '未'}完成){name}")
+        self.todo_list.selection_set(0)
+        self.todo_list.place(x=420, y=150)
+        if len(self.todo_list.curselection()) != 1:
+            self.todo_list.selection_clear(0, "end")
+            self.todo_list.selection_set(0)
+            self.on_select(None)
+        self.todo_list.selection_clear(0, "end")
+        if (
+            self.master.state.selected_todo is not None
+            and len(self.master.state.todo_list) > 0
+        ):
+            index = [
+                id
+                for id, (name, did) in enumerate(self.master.state.todo_list)
+                if name == self.master.state.selected_todo
+            ][0]
+            self.todo_list.selection_set(index)
+        self.todo_list.bind("<<ListboxSelect>>", self.on_select)
+        self.todo_list.place(x=464, y=133)
 
 
 class VDeskUI(tk.Frame):
@@ -456,6 +630,30 @@ class VDeskUI(tk.Frame):
         self["width"] = WIDTH
         self["height"] = HEIGHT
         self["background"] = "black"
+        self.state = VDeskState()
+        self.state.todo_list = [
+            ("阅读课外书", False),
+            ("阅读wikipedia", True),
+            ("查询资料", False),
+            ("学习", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+            ("打游戏", False),
+        ]
         self.scenes = {
             "init": VDeskInit(self),
             "standby": VDeskStandby(self),
@@ -468,6 +666,7 @@ class VDeskUI(tk.Frame):
 
     def switch_scene(self, frame_name):
         frame = self.scenes[frame_name]
+        frame.on_enter()
         frame.tkraise()
 
     def create_widgets(self):
@@ -481,7 +680,7 @@ def mouse_move(event):
     y = event.y_root
     print(x, y)
     # move `foo.w` to (x, y)
-    if hasattr(foo, 'w'):
+    if hasattr(foo, "w"):
         foo.w.place(x=x, y=y)
 
 
@@ -490,7 +689,7 @@ if __name__ == "__main__":
     root.geometry(f"{WIDTH}x{HEIGHT}+0+0")
     root["background"] = "black"
     app = VDeskUI(root)
-    app.switch_scene("standby")
+    app.switch_scene("set_time")
     # 全屏
     # root.overrideredirect(True)
     root.bind("<Motion>", mouse_move)
