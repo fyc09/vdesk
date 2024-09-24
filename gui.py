@@ -326,7 +326,7 @@ class VDeskSetTime(VDeskScene):
 
         self.title = tk.Label(
             self,
-            text="待办事项",
+            text="番茄钟设置",
             background="black",
             foreground="white",
             font=self.big_font,
@@ -344,26 +344,28 @@ class VDeskSetTime(VDeskScene):
             background="black",
             font=self.large_font,
             yscrollcommand=self.on_minute_scroll,
-            height=1,
+            height=3,
             width=2,
         )
+        self.minute_list.insert('end', self.MINUTES[-1])
         for i in self.MINUTES:
             self.minute_list.insert('end', f"{i:02d}")
         self.minute_list.insert('end', "00")
         self.minute_list.place(x=530, y=250)
         self.minute_list.bind("<<ListboxSelect>>", self.on_minute_select)
-        self.minute_up = tk.Button(self, image=self.up_image)
-        self.minute_up.place(x=547, y=210)
-        self.minute_down = tk.Button(self, image=self.down_image)
-        self.minute_down.place(x=547, y=365)
+        # self.minute_up = tk.Button(self, image=self.up_image)
+        # self.minute_up.place(x=547, y=210)
+        # self.minute_down = tk.Button(self, image=self.down_image)
+        # self.minute_down.place(x=547, y=365)
 
         self.second_list = tk.Listbox(
             self,
             foreground="white",
             background="black",
             font=self.large_font,
+            activestyle='none',
             yscrollcommand=self.on_second_scroll,
-            height=1,
+            height=3,
             width=2,
         )
         for i in self.SECONDS:
@@ -371,10 +373,10 @@ class VDeskSetTime(VDeskScene):
         self.second_list.insert('end', "00")
         self.second_list.place(x=645, y=250)
         self.second_list.bind("<<ListboxSelect>>", self.on_second_select)
-        self.second_up = tk.Button(self, image=self.up_image)
-        self.second_up.place(x=662, y=210)
-        self.second_down = tk.Button(self, image=self.down_image)
-        self.second_down.place(x=662, y=365)
+        # self.second_up = tk.Button(self, image=self.up_image)
+        # self.second_up.place(x=662, y=210)
+        # self.second_down = tk.Button(self, image=self.down_image)
+        # self.second_down.place(x=662, y=365)
 
         self.colon = tk.Label(
             self,
@@ -394,22 +396,22 @@ class VDeskSetTime(VDeskScene):
             width=14,
             command=self.switch_scene("focus"),
         )
-        self.ok_button.place(x=525, y=460)
+        self.ok_button.place(x=525, y=660)
 
     def on_minute_scroll(self, start_y, end_y):
         print(start_y, end_y)
-        start_index = round(float(start_y) * (1 + len(self.MINUTES)))
-        end_index = round(float(end_y) * (1 + len(self.MINUTES)))
+        start_index = round(float(start_y) * (2 + len(self.MINUTES)))
+        end_index = round(float(end_y) * (2 + len(self.MINUTES)))
         print(start_index, end_index)
-        assert end_index == start_index + 1
+        assert end_index == start_index + 3
         self.minute_list.selection_clear(0, 'end')
-        self.minute_list.selection_set(start_index)
+        self.minute_list.selection_set(start_index + 1)
         self.on_minute_select(None)
 
     def on_second_scroll(self, start_y, end_y):
-        start_index = round(float(start_y) * (1 + len(self.SECONDS)))
-        end_index = round(float(end_y) * (1 + len(self.SECONDS)))
-        assert end_index == start_index + 1
+        start_index = round(float(start_y) * (2 + len(self.SECONDS)))
+        end_index = round(float(end_y) * (2 + len(self.SECONDS)))
+        assert end_index == start_index + 3
         self.second_list.selection_clear(0, 'end')
         self.second_list.selection_set(start_index)
         self.on_second_select(None)
@@ -421,10 +423,15 @@ class VDeskSetTime(VDeskScene):
         ):
             return
         index = self.minute_list.curselection()[0]
-        if index == len(self.MINUTES):
+        if index == len(self.MINUTES) + 1:
             self.minute_list.selection_clear(0, 'end')
-            self.minute_list.selection_set(0)
-            index = 0
+            self.minute_list.selection_set(1)
+            index = 1
+        if index == 0:
+            self.minute_list.selection_clear(0, 'end')
+            self.minute_list.selection_set(len(self.MINUTES))
+            index = len(self.MINUTES)
+        index -= 1
         self.master.state.selected_minute = self.MINUTES[index]
         self.minute_list.yview(index)
 
@@ -439,7 +446,11 @@ class VDeskSetTime(VDeskScene):
             self.second_list.selection_clear(0, 'end')
             self.second_list.selection_set(0)
             index = 0
-        self.second_list.focus_force()
+        if index == 0:
+            self.second_list.selection_clear(0, 'end')
+            self.minute_list.selection_set(len(self.SECONDS))
+            index = len(self.SECONDS)
+        index -= 1
         self.master.state.selected_second = self.SECONDS[index]
         self.second_list.yview(index)
 
