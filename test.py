@@ -1,14 +1,15 @@
 import cv2
 import mediapipe as mp
 import time
-from matplotlib import pyplot as plt
+# from matplotlib import pyplot as plt
 
 # 获取视频对象，0为摄像头，也可以写入视频路径
+# cap = cv2.VideoCapture(r'C:\Users\fyc09\Pictures\Camera Roll\WIN_20240929_12_49_21_Pro.mp4')
 cap = cv2.VideoCapture(0)
 
 mpHands = mp.solutions.hands
 # Hands是一个类，有四个初始化参数，static_image_mode,max_num_hands,min_detection_confidence,min_tracking_confidence
-hands = mpHands.Hands()
+hands = mpHands.Hands(model_complexity=1, min_detection_confidence=0.3, min_tracking_confidence=0.3)
 mpDraw = mp.solutions.drawing_utils  # 画线函数
 
 pTime = 0  # 开始时间初始化
@@ -52,7 +53,8 @@ try:
         cv2.imshow("Image", img)
         cv2.waitKey(1)
 except KeyboardInterrupt:
-    plt.plot(dists)
+    pass
+    # plt.plot(distsjk
     # plt.show()
 
 
