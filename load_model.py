@@ -1,7 +1,7 @@
 import cv2
 import mediapipe as mp
 import joblib
-from common import vectorize, GESTURE_NAMES
+from common import vectorize
 
 with open("model.pkl", "rb") as f:
     model = joblib.load(f)
@@ -34,16 +34,9 @@ while True:
             h, w, c = img.shape
 
             result = model.predict_proba([vectorize(handLms, h, w)])[0]
-            print(f"{result[0]:.2f} {result[1]:.2f}")
-            cv2.putText(
-                img,
-                f"{result}",
-                (10, 70),
-                cv2.FONT_HERSHEY_PLAIN,
-                1,
-                (255, 0, 255),
-                1,
-            )
+            # bar_graph at hand position
+            for i in range(len(result)):
+                cv2.rectangle(img, (0, i * 20), (int(result[i] * 100), (i + 1) * 20), (0, 255, 0), -1)
             mpDraw.draw_landmarks(img, handLms, mpHands.HAND_CONNECTIONS)
     video_out.write(img)
     cv2.imshow("Image", img)

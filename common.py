@@ -2,15 +2,15 @@ import math
 
 ACTIVE = 0
 INACTIVE = 1
-OPEN = 2
-SLIDE = 3
+PALM_UP = 2
+PALM_DOWN = 3
 GESTURES = {
     'active': ACTIVE,
     'inactive': INACTIVE,
-    'open': OPEN,
-    'slide': SLIDE
+    'palm_up': PALM_UP,
+    'palm_down': PALM_DOWN
 }
-GESTURE_NAMES = ['active', 'inactive', 'open', 'slide']
+GESTURE_NAMES = ['active', 'inactive', 'palm_up', 'palm_down']
 
 
 def vectorize(lms, h, w):
@@ -20,6 +20,8 @@ def vectorize(lms, h, w):
         pow(lms[0].x - lms[1].x, 2) + pow(lms[0].y - lms[1].y, 2)
     )
     for lm in lms[1:]:
-        tpl.append((lm.x - lms[0].x) * w / length)
-        tpl.append((lm.y - lms[0].y) * h / length)
+        x = (lm.x - lms[0].x) * w / length
+        y = (lm.y - lms[0].y) * h / length
+        tpl.append(x)
+        tpl.append(y)
     return tuple(tpl)
