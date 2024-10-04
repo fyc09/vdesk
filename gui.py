@@ -188,6 +188,8 @@ class VDeskInit(VDeskScene):
         )
         self.hint.place(x=540, y=568)
 
+        # self.after(2000, self.switch_scene("standby"))
+
 
 class VDeskCommon(VDeskScene):
     """待机页面"""
@@ -213,7 +215,7 @@ class VDeskCommon(VDeskScene):
         img = Image.open("./assets/logo.gif")
         self.photo_image = ImageTk.PhotoImage(img)
         self.logo = tk.Label(self, image=self.photo_image)
-        self.logo.place(x=1020, y=572)
+        self.logo.place(x=1020, y=472)
 
         time_small_font = tkFont.Font(
             family="Segoe UI Light", size=48, weight="bold"
@@ -225,7 +227,7 @@ class VDeskCommon(VDeskScene):
             foreground="white",
             font=time_small_font,
         )
-        self.time_small.place(x=530, y=176)
+        self.time_small.place(x=616, y=170)
 
         font_motto = tkFont.Font(family="仿宋", size=18)
         self.motto = tk.Label(
@@ -305,7 +307,7 @@ class VDeskCommon(VDeskScene):
 
     def update_motto(self):
         self.motto.config(text=random.choice(mottos))
-        self.after(3000, self.update_motto)
+        self.after(15000, self.update_motto)
 
     # Events
 
@@ -381,7 +383,7 @@ class VDeskHome(VDeskCommon):
             background="black",
             foreground="white",
             font=self.big_font,
-            command=lambda: tkMessageBox.showerror("VDesk", "未实现"),
+            command=lambda: os.system("chromium-browser --start-maximized"),
         )
         self.browser.place(x=730, y=550)
 
@@ -456,7 +458,7 @@ class VDeskFocus(VDeskTopRightTime):
             font=self.small_font,
             command=self.on_finish,
         )
-        self.finish.place(x=200, y=160)
+        self.finish.place(x=226, y=160)
 
         self.edit = tk.Button(
             self,
@@ -466,7 +468,7 @@ class VDeskFocus(VDeskTopRightTime):
             font=self.small_font,
             command=self.switch_scene("set_todo"),
         )
-        self.edit.place(x=280, y=160)
+        self.edit.place(x=306, y=160)
 
     def on_timer(self):
         if self.master.state.timing:
@@ -617,10 +619,12 @@ class VDeskSetTime(VDeskTopRightTime):
             height=3,
             width=2,
         )
+        self.minute_list.insert("end", "<first>")
         self.minute_list.insert("end", self.MINUTES[-1])
         for i in self.MINUTES:
             self.minute_list.insert("end", f"{i:02d}")
         self.minute_list.insert("end", "00")
+        self.minute_list.insert("end", "<last>")
         self.minute_list.place(x=530, y=160)
         self.minute_list.bind("<<ListboxSelect>>", self.on_minute_select)
 
@@ -634,11 +638,13 @@ class VDeskSetTime(VDeskTopRightTime):
             height=3,
             width=2,
         )
+        self.second_list.insert("end", "<first>")
         self.second_list.insert("end", self.SECONDS[-1])
         for i in self.SECONDS:
             self.second_list.insert("end", f"{i:02d}")
         self.second_list.insert("end", "00")
-        self.second_list.place(x=645, y=160)
+        self.second_list.insert("end", "<last>")
+        self.second_list.place(x=665, y=160)
         self.second_list.bind("<<ListboxSelect>>", self.on_second_select)
 
         self.colon = tk.Label(
@@ -648,7 +654,7 @@ class VDeskSetTime(VDeskTopRightTime):
             foreground="white",
             font=self.large_font,
         )
-        self.colon.place(x=620, y=250)
+        self.colon.place(x=630, y=250)
 
         self.start = tk.Button(
             self,
@@ -668,20 +674,16 @@ class VDeskSetTime(VDeskTopRightTime):
         self.switch_scene("focus")()
 
     def on_minute_scroll(self, start_y, end_y):
-        # print("minute", start_y, end_y)
-        # print(start_y, end_y)
-        start_index = round(float(start_y) * (2 + len(self.MINUTES)))
-        end_index = round(float(end_y) * (2 + len(self.MINUTES)))
-        # print(start_index, end_index)
+        start_index = round(float(start_y) * (4 + len(self.MINUTES)))
+        end_index = round(float(end_y) * (4 + len(self.MINUTES)))
         assert end_index == start_index + 3
         self.minute_list.selection_clear(0, "end")
         self.minute_list.selection_set(start_index + 1)
         self.on_minute_select(None)
 
     def on_second_scroll(self, start_y, end_y):
-        # print("second", start_y, end_y)
-        start_index = round(float(start_y) * (2 + len(self.SECONDS)))
-        end_index = round(float(end_y) * (2 + len(self.SECONDS)))
+        start_index = round(float(start_y) * (4 + len(self.SECONDS)))
+        end_index = round(float(end_y) * (4 + len(self.SECONDS)))
         assert end_index == start_index + 3
         self.second_list.selection_clear(0, "end")
         self.second_list.selection_set(start_index + 1)
@@ -694,17 +696,18 @@ class VDeskSetTime(VDeskTopRightTime):
         ):
             return
         index = self.minute_list.curselection()[0]
-        if index == len(self.MINUTES) + 1:
+        # 00 and <last>
+        if index == len(self.MINUTES) + 2 or index == len(self.MINUTES) + 3:
             self.minute_list.selection_clear(0, "end")
             self.minute_list.selection_set(1)
-            index = 1
-        elif index == 0:
+            index = 2
+        # 59 and <first>
+        elif index == 0 or index == 1:
             self.minute_list.selection_clear(0, "end")
             self.minute_list.selection_set(len(self.MINUTES))
-            index = len(self.MINUTES)
-        index -= 1
-        self.master.state.selected_minute = self.MINUTES[index]
-        self.minute_list.yview(index)
+            index = len(self.MINUTES) + 1
+        self.master.state.selected_minute = self.MINUTES[index - 2]
+        self.minute_list.yview(index - 1)
 
     def on_second_select(self, event):
         if (
@@ -713,18 +716,18 @@ class VDeskSetTime(VDeskTopRightTime):
         ):
             return
         index = self.second_list.curselection()[0]
-        if index == len(self.SECONDS) + 1:
+        # 00 and <last>
+        if index == len(self.SECONDS) + 2 or index == len(self.SECONDS) + 3:
             self.second_list.selection_clear(0, "end")
             self.second_list.selection_set(0)
-            index = 0
-        elif index == 0:
+            index = 2
+        # 59 and <first>
+        elif index == 0 or index == 1:
             self.second_list.selection_clear(0, "end")
             self.second_list.selection_set(len(self.SECONDS))
-            index = len(self.SECONDS)
-        index -= 1
-        self.master.state.selected_second = self.SECONDS[index]
-        # print(index)
-        self.second_list.yview(index)
+            index = len(self.SECONDS) + 1
+        self.master.state.selected_second = self.SECONDS[index - 2]
+        self.second_list.yview(index - 1)
 
     def on_enter(self):
         self.minute_list.yview(self.master.state.selected_minute)
@@ -799,7 +802,7 @@ class VDeskSetTodo(VDeskTopRightTime):
             font=self.small_font,
             command=self.on_create,
         )
-        self.delete_button.place(x=833, y=600)
+        self.delete_button.place(x=833, y=583)
 
     def on_enter(self):
         self.create_todo_list()
@@ -852,6 +855,16 @@ class VDeskSetTodo(VDeskTopRightTime):
         )
         if name is None:
             return
+        if name.strip() == "":
+            tkMessageBox.showerror("VDesk", "不能为空")
+            return
+        if name in [
+            item[0]
+            for item in self.master.state.todo_list
+            if item[0] != self.master.state.selected_todo
+        ]:
+            tkMessageBox.showerror("VDesk", "不能重复添加")
+            return
         self.master.state.todo_list[index] = (
             name,
             self.master.state.todo_list[index][1],
@@ -865,6 +878,12 @@ class VDeskSetTodo(VDeskTopRightTime):
             "请输入新的待办事项",
         )
         if name is None:
+            return
+        if name.strip() == "":
+            tkMessageBox.showerror("VDesk", "不能为空")
+            return
+        if name in [item[0] for item in self.master.state.todo_list]:
+            tkMessageBox.showerror("VDesk", "不能重复添加")
             return
         self.master.state.todo_list.append((name, False))
         self.master.state.selected_todo = name
@@ -912,7 +931,7 @@ class VDeskSetTodo(VDeskTopRightTime):
             ][0]
             self.todo_list.selection_set(index)
         self.todo_list.bind("<<ListboxSelect>>", self.on_select)
-        self.todo_list.place(x=464, y=133)
+        self.todo_list.place(x=434, y=133)
         self.on_select(None)
 
 
@@ -961,7 +980,7 @@ class VDeskUI(tk.Frame):
 def mouse_move(event):
     x = event.x_root
     y = event.y_root
-    # print(x, y)
+    print(x, y)
     # move `foo.w` to (x, y)
     if hasattr(foo, "w"):
         foo.w.place(x=x, y=y)
@@ -972,9 +991,9 @@ if __name__ == "__main__":
     root.geometry(f"{WIDTH}x{HEIGHT}+0+0")
     root["background"] = "black"
     app = VDeskUI(root)
-    app.switch_scene("standby")
+    app.switch_scene("init")
     # 全屏
-    # root.overrideredirect(True)
+    root.attributes("-fullscreen", True)
     root.bind("<Motion>", mouse_move)
     app.state.load()
     root.mainloop()

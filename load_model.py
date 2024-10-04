@@ -3,7 +3,7 @@ import mediapipe as mp
 import joblib
 from common import vectorize
 
-with open("model.pkl", "rb") as f:
+with open("palm_recognition.pkl", "rb") as f:
     model = joblib.load(f)
 
 # 获取视频对象，0为摄像头，也可以写入视频路径
@@ -19,25 +19,34 @@ mpDraw = mp.solutions.drawing_utils  # 画线函数
 pTime = 0  # 开始时间初始化
 cTime = 0  # 目前时间初始化
 
-points = []
-
 while True:
     # sucess是布尔型，读取帧正确返回True;img是每一帧的图像（BGR存储格式）
     success, img = cap.read()
     # 将一幅图像从一个色彩空间转换为另一个,返回转换后的色彩空间图像
     imgRGB = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     # 处理RGB图像并返回手的标志点和检测到的每个手对象
-    results = hands.process(imgRGB)
+    result = hands.process(imgRGB)
     # results.mjlti_hand_landmarks返回None或手的标志点坐标
-    if results.multi_hand_landmarks:
-        for handLms in results.multi_hand_landmarks:
+    if result.multi_hand_landmarks:
+        for index in range(result.count):
+            hand_landmarks = result.multi_hand_landmarks[index]
+            hand_handness = result.multi_handedness[index]
             h, w, c = img.shape
 
-            result = model.predict_proba([vectorize(handLms, h, w)])[0]
+            result = model.predict_proba([vectorize(hand_landmarks, h, w)])[0]
             # bar_graph at hand position
             for i in range(len(result)):
-                cv2.rectangle(img, (0, i * 20), (int(result[i] * 100), (i + 1) * 20), (0, 255, 0), -1)
-            mpDraw.draw_landmarks(img, handLms, mpHands.HAND_CONNECTIONS)
+                cv2.rectangle(
+                    img,
+                    (0, i * 20),
+                    (int(result[i] * 100), (i + 1) * 20),
+                    (0, 255, 0),
+                    -1,
+                )
+            mpDraw.draw_landmarks(
+                img, hand_landmarks, mpHands.HAND_CONNECTIONS
+            )
+
     video_out.write(img)
     cv2.imshow("Image", img)
     key = cv2.waitKey(1)

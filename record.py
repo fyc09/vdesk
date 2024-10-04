@@ -1,6 +1,8 @@
+# %%
 import cv2
 import mediapipe as mp
 
+# %%
 cap = cv2.VideoCapture(0)
 fourcc = cv2.VideoWriter_fourcc("m", "p", "4", "v")
 
@@ -33,3 +35,5 @@ while True:
             break
 
     video_out.release()
+
+# %%

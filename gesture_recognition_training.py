@@ -82,18 +82,20 @@ mlc = MLPClassifier(
     hidden_layer_sizes=(300,) * 8,
     max_iter=10000,
     verbose=True,
-    tol=0,
+    tol=0.00001,
     learning_rate="adaptive",
     learning_rate_init=0.00001,
 )
 mlc.fit(data_train, label_train)
-correct = np.count_nonzero((mlc.predict(data_test) == label_test) == True)
+correct = np.count_nonzero(
+    (mlc.predict(data_test) == label_test) == True  # noqa: E712
+)
 print(f"Accurency is: {correct/len(data_test)*100:.2f}%")
 
 # %%
 # %matplotlib inline
 plt.plot(np.log(mlc.loss_curve_))
-plt.show()
+# plt.show()
 
 # %%
 with open("gesture_recognition.pkl", "wb") as f:

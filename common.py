@@ -4,13 +4,15 @@ ACTIVE = 0
 INACTIVE = 1
 PALM_UP = 2
 PALM_DOWN = 3
+OTHERS = 4
 GESTURES = {
-    'active': ACTIVE,
-    'inactive': INACTIVE,
-    'palm_up': PALM_UP,
-    'palm_down': PALM_DOWN
+    "active": ACTIVE,
+    "inactive": INACTIVE,
+    "palm_up": PALM_UP,
+    "palm_down": PALM_DOWN,
+    "others": OTHERS,
 }
-GESTURE_NAMES = ['active', 'inactive', 'palm_up', 'palm_down']
+GESTURE_NAMES = ["active", "inactive", "palm_up", "palm_down", "others"]
 
 
 def vectorize(lms, h, w):
