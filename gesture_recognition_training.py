@@ -95,7 +95,7 @@ print(f"Accurency is: {correct/len(data_test)*100:.2f}%")
 # %%
 # %matplotlib inline
 plt.plot(np.log(mlc.loss_curve_))
-# plt.show()
+plt.show()
 
 # %%
 with open("gesture_recognition.pkl", "wb") as f:

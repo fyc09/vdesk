@@ -188,7 +188,7 @@ class VDeskInit(VDeskScene):
         )
         self.hint.place(x=540, y=568)
 
-        # self.after(2000, self.switch_scene("standby"))
+        self.after(2000, self.switch_scene("standby"))
 
 
 class VDeskCommon(VDeskScene):
@@ -373,7 +373,7 @@ class VDeskHome(VDeskCommon):
             background="black",
             foreground="white",
             font=self.big_font,
-            command=self.switch_scene("set_time"),
+            command=self.switch_scene("translate"),
         )
         self.setTime.place(x=300, y=550)
 
@@ -935,6 +935,34 @@ class VDeskSetTodo(VDeskTopRightTime):
         self.on_select(None)
 
 
+import translate
+
+
+class VDeskTranslate(VDeskTopRightTime):
+    def create_widgets(self):
+        self.exit_button = tk.Button(
+            self,
+            text="退出",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.switch_scene("standby"),
+        )
+        self.exit_button.place(x=11, y=11)
+        super().create_widgets()
+        img = Image.open("./camera.png")
+        img = translate.translate(img)
+        img.save("./camera_translated.png")
+        self.camera_image = tk.PhotoImage(file="./camera_translated.png")
+        self.camera_image_label = tk.Label(self, image=self.camera_image)
+        self.camera_image_label.place(x=100, y=100)
+        self.app.after(1000, self.refresh)
+
+    def refresh(self):
+        img = Image.open("./camera.png")
+        img = translate.translate(img)
+
+
 class VDeskUI(tk.Frame):
     def __init__(self, master=None):
         super().__init__(master)
@@ -951,6 +979,7 @@ class VDeskUI(tk.Frame):
             "focus": VDeskFocus(self),
             "set_time": VDeskSetTime(self),
             "set_todo": VDeskSetTodo(self),
+            "translate": VDeskTranslate(self),
         }
         self.create_widgets()
 
@@ -993,7 +1022,7 @@ if __name__ == "__main__":
     app = VDeskUI(root)
     app.switch_scene("init")
     # 全屏
-    root.attributes("-fullscreen", True)
+    # root.attributes("-fullscreen", True)
     root.bind("<Motion>", mouse_move)
     app.state.load()
     root.mainloop()

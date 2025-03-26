@@ -1,0 +1,29 @@
+import translate
+
+
+class VDeskTranslate(VDeskTopRightTime):
+    def create_widgets(self):
+        self.exit_button = tk.Button(
+            self,
+            text="退出",
+            background="black",
+            foreground="white",
+            font=self.small_font,
+            command=self.switch_scene("standby"),
+        )
+        self.exit_button.place(x=11, y=11)
+        super().create_widgets()
+        img = Image.open("./camera.png")
+        img = translate.translate(img)
+        img.save("./camera_translated.png")
+        self.camera_image = tk.PhotoImage(file="./camera_translated.png")
+        self.camera_image_label = tk.Label(self, image=self.camera_image)
+        self.camera_image_label.place(x=100, y=100)
+        self.app.after(1000, self.refresh)
+
+    def refresh(self):
+        img = Image.open("./camera.png")
+        img = translate.translate(img)
+
+
+翻译
